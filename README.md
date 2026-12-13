@@ -21,4 +21,4 @@ A Java Swing application that simulates a restaurant: users view the menu, creat
 ## Team
 - Eslam Mohamed
 - Anas Waleed
-- Ata hamdy 
+- Ata Hamdy 
