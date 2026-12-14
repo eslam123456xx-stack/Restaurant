@@ -9,6 +9,7 @@ package main;
  * @author eslammohamed
  */
 public class Table {
+    //Encapsulation
     private int number;
     private boolean occupied;
 
