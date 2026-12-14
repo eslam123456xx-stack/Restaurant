@@ -45,7 +45,7 @@ public class Order {
         s += "Total: " + getTotal() + " EGP";
         return s;
     }
-
+//تطبع الفاتوره لكن في ال console
     public void printReceipt() {
         System.out.println("------ Receipt (Table " + table.getNumber() + ") ------");
         for (MenuItem item : items) {
