@@ -1,370 +1,196 @@
 package main;
 
-import javax.swing.*;
-import java.awt.*;
+import javax.swing.*;   // مكتبة Swing: فيهاbotton والنوافذ والقوايم
+import java.awt.*;      // فيها BorderLayout 
 import java.util.ArrayList;
-//واجهه البرنامج
+
 public class RestaurantGUI extends JFrame {
 
-    private Restaurant restaurant = new Restaurant();
+    // ========== البيانات ==========
+    private Restaurant restaurant = new Restaurant();             
+    private ArrayList<Table> tables = new ArrayList<>();          
+    private ArrayList<Table> freeTables = new ArrayList<>();      
+    private ArrayList<Order> activeOrders = new ArrayList<>();    
 
-   
-    private ArrayList<Table> tables = new ArrayList<>();
+    // ========== العناصر اللي بتظهر على الشاشة ==========
+    private JComboBox<String> tableBox = new JComboBox<>();       
+    private JComboBox<String> orderBox = new JComboBox<>();       
+    private DefaultListModel<String> menuModel = new DefaultListModel<>();  
+    private JList<String> menuList = new JList<>(menuModel);      
+    private JTextArea receiptArea = new JTextArea(10, 25);        // مربع عرض الفاتورة
+    private JLabel statusLabel = new JLabel("Welcome! Choose a free table and press New Order.");  
 
-  
-    private ArrayList<Table> freeTables = new ArrayList<>();
-
-    
-    private Order currentOrder = null;
-
-
-    // عناصر الواجهة الرسوميه
-    // قائمة منسدلة علشان نختار الترابيزة
-    private JComboBox<String> tableBox = new JComboBox<>();
-
-    // تخزين عناصر المنيو اللي هتظهر في القائمة
-    private DefaultListModel<String> menuModel = new DefaultListModel<>();
-
-    // عرض قائمة الأكل والمشروبات للمستخدم
-    private JList<String> menuList = new JList<>(menuModel);
-
-    // مساحة لعرض الفاتورة
-    private JTextArea receiptArea = new JTextArea(10, 25);
-
-    // عرض الرسائل للمستخدم داخل النافذة
-    private JLabel statusLabel = new JLabel(
-        "Welcome! Choose a table and press New Order."
-    );
-
-
-    // Constructor: بيشتغل أول ما نعمل كائن من الكلاس
-    // ومسؤول عن تجهيز النافذة وإضافة البيانات والعناصر
+    // ========== Constructor 
     public RestaurantGUI() {
-
-        // تحديد اسم النافذة
-        setTitle("Restaurant System");
-
-        // تحديد حجم النافذة (العرض والارتفاع)
-        setSize(650, 400);
-
-        // قفل البرنامج عند الضغط على علامة X
-        setDefaultCloseOperation(EXIT_ON_CLOSE);
-
-        // تقسيم النافذة إلى أجزاء
-        setLayout(new BorderLayout(5, 5));
-
-
-        // =================================
-        // إضافة بيانات المطعم
-        // =================================
-
-        // إضافة الأكلات إلى المنيو مع تحديد السعر
+        // إعدادات النافذة
+        setTitle("Restaurant System");              
+        setSize(700, 420);                          
+        setDefaultCloseOperation(EXIT_ON_CLOSE);    
+        setLayout(new BorderLayout(5, 5));          
+        // بيانات تجريبية: منيو
         restaurant.addMenuItem(new Food("Burger", 50));
         restaurant.addMenuItem(new Food("Pizza", 80));
-
-        // إضافة المشروبات إلى المنيو مع تحديد السعر
         restaurant.addMenuItem(new Drink("Orange Juice", 20));
         restaurant.addMenuItem(new Drink("Cola", 15));
 
-
-        // إنشاء 3 ترابيزات وإضافتها إلى المطعم
-        for (int i = 1; i <= 3; i++) {
-
-            // إنشاء ترابيزة جديدة برقم i
+        // بيانات تجريبية: 3 طاولات
+        for (int i = 1; i <= 4; i++) {
             Table t = new Table(i);
-
-            // إضافة الترابيزة إلى قائمة كل الترابيزات
-            tables.add(t);
-
-            // إضافة الترابيزة إلى بيانات المطعم
-            restaurant.addTable(t);
+            tables.add(t);            
+            restaurant.addTable(t);   
         }
 
-
-        // المرور على كل الأصناف الموجودة في المنيو
+        // نملّى قائمة المنيو في الشاشة بوصف كل عنصر
         for (MenuItem item : restaurant.getMenu()) {
-
-            // إضافة تفاصيل كل صنف إلى القائمة اللي هتظهر للمستخدم
             menuModel.addElement(item.getDetails());
         }
+        refreshTables();   
 
-        // تحديث قائمة الترابيزات الفاضية
-        refreshTables();
-
-
-        // =================================
-        // الجزء العلوي: اختيار الترابيزة
-        // =================================
-
-        // إنشاء زر لبدء أوردر جديد
+        // ----- الجزء العلوي: اختيار الطاولة والأوردر -----
         JButton newOrderBtn = new JButton("New Order");
-
-        // إنشاء Panel علشان نجمع فيه العناصر
-        JPanel top = new JPanel();
-
-        // إضافة عنوان اختيار الترابيزة
-        top.add(new JLabel("Table:"));
-
-        // إضافة القائمة المنسدلة لاختيار الترابيزة
+        JPanel top = new JPanel();                          // JPanel = صندوق بنحط فيه عناصر
+        top.add(new JLabel("Free table:"));                 // JLabel = نص ثابت
         top.add(tableBox);
-
-        // إضافة زر الأوردر الجديد
         top.add(newOrderBtn);
+        top.add(new JLabel("   Active orders:"));
+        top.add(orderBox);
+        add(top, BorderLayout.NORTH);                       // NORTH = فوق
 
-        // وضع الجزء ده أعلى النافذة
-        add(top, BorderLayout.NORTH);
-
-
-        // =================================
-        // الجزء الأيسر: قائمة الطعام
-        // =================================
-
-        // إنشاء زر لإضافة صنف إلى الأوردر
+        // ----- الجزء الشمال: المنيو وزرار الإضافة -----
         JButton addItemBtn = new JButton("Add Item");
-
-        // إنشاء Panel خاص بقائمة الطعام
         JPanel left = new JPanel(new BorderLayout());
-
-        // إضافة قائمة الطعام مع إمكانية التمرير
-        left.add(new JScrollPane(menuList), BorderLayout.CENTER);
-
-        // وضع زر إضافة الصنف أسفل القائمة
+        left.add(new JScrollPane(menuList), BorderLayout.CENTER);   // JScrollPane = بيضيف scroll
         left.add(addItemBtn, BorderLayout.SOUTH);
+        add(left, BorderLayout.WEST);                       
 
-        // وضع قائمة الطعام في يسار النافذة
-        add(left, BorderLayout.WEST);
-
-
-        // =================================
-        // الجزء الأوسط: الفاتورة
-        // =================================
-
-        // منع المستخدم من تعديل الفاتورة بنفسه
-        receiptArea.setEditable(false);
-
-        // عرض الفاتورة في منتصف النافذة
+        // ----- النص: الفاتورة -----
+        receiptArea.setEditable(false);                     // المستخدم ميقدرش يكتب فيها
         add(new JScrollPane(receiptArea), BorderLayout.CENTER);
 
-
-        // =================================
-        // الجزء السفلي: الدفع والرسائل
-        // =================================
-
-        // إنشاء زر الدفع نقدًا
+        // ----- الجزء السفلي: أزرار الدفع والرسائل -----
         JButton cashBtn = new JButton("Pay Cash");
-
-        // إنشاء زر الدفع بالكارت
         JButton cardBtn = new JButton("Pay Card");
-
-        // إنشاء Panel لتجميع أزرار الدفع
         JPanel buttons = new JPanel();
-
-        // إضافة أزرار الدفع إلى الـ Panel
         buttons.add(cashBtn);
         buttons.add(cardBtn);
-
-        // إنشاء Panel للجزء السفلي
         JPanel bottom = new JPanel(new BorderLayout());
+        bottom.add(buttons, BorderLayout.CENTER);           // أزرار الدفع في النص
+        bottom.add(statusLabel, BorderLayout.SOUTH);        // الرسائل تحتهم
+        add(bottom, BorderLayout.SOUTH);                    
 
-        // وضع أزرار الدفع في منتصف الجزء السفلي
-        bottom.add(buttons, BorderLayout.CENTER);
-
-        // وضع الرسائل أسفل أزرار الدفع
-        bottom.add(statusLabel, BorderLayout.SOUTH);
-
-        // إضافة الجزء السفلي إلى النافذة
-        add(bottom, BorderLayout.SOUTH);
-
-
-        // =================================
-        // ربط الأزرار بالوظائف
-        // =================================
-
-        // عند الضغط على New Order يتم إنشاء أوردر جديد
+        // ----- ربط الأزرار بالوظائف -----
+        
         newOrderBtn.addActionListener(e -> newOrder());
-
-        // عند الضغط على Add Item يتم إضافة الصنف المختار
         addItemBtn.addActionListener(e -> addItem());
-
-        // عند الضغط على Pay Cash يتم تنفيذ الدفع نقدًا
-        cashBtn.addActionListener(e -> pay(new CashPayment()));
-
-        // عند الضغط على Pay Card يتم تنفيذ الدفع بالكارت
-        cardBtn.addActionListener(e -> pay(new CardPayment()));
+        cashBtn.addActionListener(e -> pay(new CashPayment()));   
+        cardBtn.addActionListener(e -> pay(new CardPayment()));   
+        orderBox.addActionListener(e -> showSelectedReceipt());   //لما يلغي
     }
 
-
-    // =================================
-    // Method عرض الرسائل
-    // =================================
-
-    // الميثود دي بتعرض رسالة للمستخدم داخل النافذة
-    // وبتستقبل نص الرسالة كـ Parameter
+   
     private void showMessage(String message) {
-
-        // تغيير النص الموجود في مكان الرسائل
         statusLabel.setText(message);
     }
 
-
-    // =================================
-    // Method تحديث الترابيزات
-    // =================================
-
-    // الميثود دي بتعرض الترابيزات الفاضية فقط
     private void refreshTables() {
-
-        // مسح الترابيزات القديمة من القائمة المنسدلة
-        tableBox.removeAllItems();
-
-        // مسح القائمة القديمة للترابيزات الفاضية
+        tableBox.removeAllItems();   
         freeTables.clear();
-
-        // المرور على كل ترابيزات المطعم
         for (Table t : tables) {
-
-            // التأكد إن الترابيزة مش مشغولة
-            if (!t.isOccupied()) {
-
-                // إضافة الترابيزة إلى قائمة الترابيزات الفاضية
-                freeTables.add(t);
-
-                // عرض رقم الترابيزة في القائمة المنسدلة
-                tableBox.addItem("Table " + t.getNumber());
+            if (!t.isOccupied()) {                       
+                freeTables.add(t);                       
+                tableBox.addItem("Table " + t.getNumber());  
             }
         }
     }
 
+    
+    private void refreshOrders() {
+        orderBox.removeAllItems();
+        for (Order o : activeOrders) {
+            orderBox.addItem("Table " + o.getTable().getNumber());
+        }
+        if (activeOrders.size() > 0) {
+            orderBox.setSelectedIndex(activeOrders.size() - 1);   // نختار آخر أوردر
+        }
+        showSelectedReceipt();
+    }
 
-    // =================================
-    // Method إنشاء أوردر جديد
-    // =================================
+    // بترجّع الأوردر المختار في القائمة (أو null لو مفيش)
+    private Order getSelectedOrder() {
+        int index = orderBox.getSelectedIndex();   // رقم الاختيار (-1 لو مفيش)
+        if (index < 0 || index >= activeOrders.size()) {
+            return null;
+        }
+        return activeOrders.get(index);
+    }
 
-    // الميثود دي مسؤولة عن إنشاء أوردر للترابيزة المختارة
+    // بتعرض فاتورة الأوردر المختار في مربع الفاتورة
+    private void showSelectedReceipt() {
+        Order order = getSelectedOrder();
+        if (order == null) {
+            receiptArea.setText("");                 // مفيش أوردر: نفضّي المربع
+        } else {
+            receiptArea.setText(order.getReceipt()); // وإلا نعرض فاتورته
+        }
+    }
+
+    // ========== زرار New Order ==========
     private void newOrder() {
-
-        // التأكد إن مفيش أوردر شغال حاليًا
-        if (currentOrder != null) {
-
-            // إظهار رسالة للمستخدم إنه ينهي الأوردر الحالي الأول
-            showMessage("Finish the current order first.");
-
-            // إيقاف تنفيذ الميثود
+        // لو مفيش طاولة فاضية: الزبون ملوش مكان
+        if (freeTables.isEmpty()) {
+            showMessage("Sorry, there are no free tables!");
             return;
         }
-
-        // معرفة رقم الترابيزة اللي المستخدم اختارها
-        int index = tableBox.getSelectedIndex();
-
-        // التأكد إن المستخدم اختار ترابيزة
-        if (index < 0) {
-
-            // إظهار رسالة إن مفيش ترابيزات فاضية
-            showMessage("No free table.");
-
-            // إيقاف تنفيذ الميثود
-            return;
-        }
-
-        // الحصول على الترابيزة المختارة من قائمة الترابيزات الفاضية
-        Table table = freeTables.get(index);
-
-        // تغيير حالة الترابيزة إلى مشغولة
+        // نجيب الطاولة المختارة ونشغّلها
+        Table table = freeTables.get(tableBox.getSelectedIndex());
         table.occupy();
 
-        // إنشاء أوردر جديد وربطه بالترابيزة المختارة
-        currentOrder = new Order(table);
+        // ننشئ أوردر جديد للطاو ونخزنه في المطعم وفي الأوردرات المفتوحة
+        Order order = new Order(table);
+        restaurant.addOrder(order);
+        activeOrders.add(order);
 
-        // إضافة الأوردر إلى قائمة أوردرات المطعم
-        restaurant.addOrder(currentOrder);
-
-        // عرض الفاتورة الخاصة بالأوردر الجديد
-        receiptArea.setText(currentOrder.getReceipt());
-
-        // تحديث قائمة الترابيزات بعد حجز الترابيزة
+        // نحثدّ القوايم في الشاشة
         refreshTables();
+        refreshOrders();
+        showMessage("Order created for Table " + table.getNumber() + ". Now add items.");
     }
 
-
-    // =================================
-    // Method إضافة صنف إلى الأوردر
-    // =================================
-
-    // الميثود دي بتضيف الأكل أو المشروبات إلى الأوردر الحالي
+    // ========== زرار Add Item ==========
     private void addItem() {
-
-        // التأكد إن فيه أوردر موجود
-        if (currentOrder == null) {
-
-            // إظهار رسالة تطلب إنشاء أوردر الأول
+        Order order = getSelectedOrder();
+        if (order == null) {                         // مفيش أوردر مختار
             showMessage("Create a new order first.");
-
-            // إيقاف تنفيذ الميثود
             return;
         }
-
-        // معرفة رقم الصنف اللي المستخدم اختاره من المنيو
-        int index = menuList.getSelectedIndex();
-
-        // التأكد إن المستخدم اختار صنف
+        int index = menuList.getSelectedIndex();     // العنصر المختار من المنيو
         if (index < 0) {
-
-            // إظهار رسالة تطلب اختيار صنف من المنيو
             showMessage("Select an item from the menu.");
-
-            // إيقاف تنفيذ الميثود
             return;
         }
-
-        // الحصول على الصنف المختار من المنيو وإضافته إلى الأوردر
-        currentOrder.addItem(restaurant.getMenu().get(index));
-
-        // تحديث الفاتورة بعد إضافة الصنف الجديد
-        receiptArea.setText(currentOrder.getReceipt());
+        order.addItem(restaurant.getMenu().get(index));   // نضيفه للأوردر
+        showSelectedReceipt();                            // نحدّث الفاتورة
+        showMessage("Item added to Table " + order.getTable().getNumber() + ".");
     }
 
-
-    // =================================
-    // Method الدفع
-    // =================================
-
-    // الميثود دي مسؤولة عن تنفيذ عملية الدفع
-    // وبتستقبل نوع الدفع سواء كاش أو كارت
+    // ========== أزرار الدفع ==========
+    // Payment payment: ممكن يكون CashPayment أو CardPayment (Polymorphism)
     private void pay(Payment payment) {
-
-        // التأكد إن فيه أوردر وإن إجمالي الفاتورة مش بصفر
-        if (currentOrder == null || currentOrder.getTotal() == 0) {
-
-            // إظهار رسالة إنه مفيش حاجة محتاجة دفع
+        Order order = getSelectedOrder();
+        if (order == null || order.getTotal() == 0) {     // مفيش حاجة تتدفع
             showMessage("Nothing to pay.");
-
-            // إيقاف تنفيذ الميثود
             return;
         }
+        double total = order.getTotal();
+        payment.pay(total);              // كل نوع دفع بيتصرف بطريقته
 
-        // حساب إجمالي سعر الأوردر
-        double total = currentOrder.getTotal();
+        order.setStatus("PAID");         // الأوردر اتدفع
+        order.getTable().free();         // الطاولة تفضى
+        activeOrders.remove(order);      // نشيله من الأوردرات المفتوحة
 
-        // تنفيذ الدفع حسب نوع الدفع المختار
-        payment.pay(total);
-
-        // إظهار رسالة بتأكيد إتمام الدفع
-        showMessage("Payment done: " + total + " EGP");
-
-        // تغيير حالة الأوردر إلى مدفوع
-        currentOrder.setStatus("PAID");
-
-        // تحرير الترابيزة بعد انتهاء الدفع
-        currentOrder.getTable().free();
-
-        // إنهاء الأوردر الحالي
-        currentOrder = null;
-
-        // مسح الفاتورة القديمة
-        receiptArea.setText("");
-
-        // تحديث قائمة الترابيزات بعد الدفع
         refreshTables();
+        refreshOrders();
+        showMessage("Table " + order.getTable().getNumber() + " paid " + total + " EGP. Thank you!");
     }
 
 }
